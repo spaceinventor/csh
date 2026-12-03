@@ -81,6 +81,31 @@ static int csp_init_cmd(struct slash *slash) {
 
 slash_command_sub(csp, init, csp_init_cmd, NULL, "Initialize CSP");
 
+/** every newly added interface is marked as default,
+    until an interface is explicitly marked as default,
+    after which we remove the flag from all previous interfaces
+    (and don’t automatically apply it to new interfaces).
+    Really this could live all the way down in `csp_iflist.c` `csp_iflist_add()`,
+    but it might not be wanted by upstream.
+    Leave this function global, so it can be called from PyCSH. */
+void handle_implicit_dfl_ifaces(int *new_iface_dfl) {
+    static bool implicit_default_interfaces = true;
+    if (implicit_default_interfaces) {
+        if (*new_iface_dfl) {  /* First explicit default interface, unapply from all previous interfaces. */
+            implicit_default_interfaces = false;
+            csp_iface_t * iface = NULL;
+            while ((iface = csp_iflist_iterate(iface)) != NULL) {
+                if (iface == &csp_if_lo) {
+                    continue;
+                }
+                
+                iface->is_default = 0;
+            }
+        } else {
+            *new_iface_dfl = true;
+        }
+    }
+}
 
 static int csp_ifadd_zmq_cmd(struct slash *slash) {
 
@@ -184,6 +209,8 @@ static int csp_ifadd_zmq_cmd(struct slash *slash) {
         fclose(file);
     }
 
+    handle_implicit_dfl_ifaces(&dfl);
+
     csp_iface_t * iface;
     int error = csp_zmqhub_init_filter2((const char *) name, server, addr, mask, promisc, &iface, sec_key, subport, pubport);
     if (error != CSP_ERR_NONE) {
@@ -242,6 +269,8 @@ static int csp_ifadd_kiss_cmd(struct slash *slash) {
         optparse_del(parser);
 		return SLASH_EINVAL;
     }
+
+    handle_implicit_dfl_ifaces(&dfl);
 
     csp_usart_conf_t conf = {
         .device = device,
@@ -314,6 +343,8 @@ static int csp_ifadd_can_cmd(struct slash *slash) {
         optparse_del(parser);
 		return SLASH_EINVAL;
     }
+
+    handle_implicit_dfl_ifaces(&dfl);
 
     csp_iface_t * iface;
     
@@ -407,6 +438,8 @@ static int csp_ifadd_eth_cmd(struct slash *slash) {
 		return SLASH_EINVAL;
     }
 
+    handle_implicit_dfl_ifaces(&dfl);
+
     eth_select_interface(&device);
     if (strlen(device) == 0) {
         optparse_del(parser);
@@ -482,6 +515,8 @@ static int csp_ifadd_udp_cmd(struct slash *slash) {
 		return SLASH_EINVAL;
 	}
     char * server = slash->argv[argi];
+
+    handle_implicit_dfl_ifaces(&dfl);
 
     csp_iface_t * iface;
     iface = malloc(sizeof(csp_iface_t));
@@ -567,6 +602,8 @@ static int csp_ifadd_tun_cmd(struct slash *slash) {
 		return SLASH_EINVAL;
 	}
     unsigned int tun_dst = strtoul(slash->argv[argi], &endptr, 10);
+
+    handle_implicit_dfl_ifaces(&dfl);
 
     csp_iface_t * iface;
     iface = malloc(sizeof(csp_iface_t));
