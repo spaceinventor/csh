@@ -90,20 +90,23 @@ slash_command_sub(csp, init, csp_init_cmd, NULL, "Initialize CSP");
     Leave this function global, so it can be called from PyCSH. */
 void handle_implicit_dfl_ifaces(int *new_iface_dfl) {
     static bool implicit_default_interfaces = true;
-    if (implicit_default_interfaces) {
-        if (*new_iface_dfl) {  /* First explicit default interface, unapply from all previous interfaces. */
-            implicit_default_interfaces = false;
-            csp_iface_t * iface = NULL;
-            while ((iface = csp_iflist_iterate(iface)) != NULL) {
-                if (iface == &csp_if_lo) {
-                    continue;
-                }
-                
-                iface->is_default = 0;
-            }
-        } else {
-            *new_iface_dfl = true;
+    if (!implicit_default_interfaces) {
+        return;
+    }
+
+    if (*new_iface_dfl) {  /* First explicit default interface, unapply from all previous interfaces. */
+        implicit_default_interfaces = false;
+    } else {
+        *new_iface_dfl = true;
+    }
+
+    csp_iface_t * iface = NULL;
+    while ((iface = csp_iflist_iterate(iface)) != NULL) {
+        if (iface == &csp_if_lo) {
+            continue;
         }
+        
+        iface->is_default = 0;
     }
 }
 
