@@ -13,4 +13,7 @@
 /* returns true if the packet was found to be for housekeeping */
 bool hk_param_sniffer(csp_packet_t * packet);
 
+/* initializes the housekeeping parameter sniffer */
+void hk_param_sniffer_init(int *hk_nodes, int num_hk_nodes);
+
 #endif /* SRC_HK_PARAM_SNIFFER_H_ */

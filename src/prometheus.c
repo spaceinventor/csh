@@ -131,7 +131,7 @@ static int prometheus_start_cmd(struct slash *slash) {
     }
 
     prometheus_init();
-    param_sniffer_init(logfile);
+    param_sniffer_init(logfile, NULL, 0);
     prometheus_started = 1;
     optparse_del(parser);
 	return SLASH_SUCCESS;

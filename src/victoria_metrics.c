@@ -20,6 +20,7 @@
 #include <param/param_queue.h>
 #include <param/param_string.h>
 #include "param_sniffer.h"
+#include "hk_param_sniffer.h"
 #include <apm/csh_api.h>
 #include "known_hosts.h"
 #include "url_utils.h"
@@ -249,6 +250,8 @@ static int vm_start_cmd(struct slash * slash) {
     char * key_file = NULL;
     char * sec_key = NULL;
     char * api_root = NULL;
+	char * exclude_str = NULL;
+	char * hk_str = NULL;
     vm_args * args = &victoria_metrics_args;
 
     optparse_t * parser = optparse_new("vm start", "<server or full HTTP(s) API root for the targetted Victoria Metrics instance>");
@@ -261,6 +264,8 @@ static int vm_start_cmd(struct slash * slash) {
     optparse_add_set(parser, 'l', "logfile", 1, &logfile, "Enable logging to param_sniffer.log");
     optparse_add_set(parser, 'S', "skip-verify", 1, &(args->skip_verify), "Skip verification of the server's cert and hostname");
     optparse_add_set(parser, 'v', "verbose", 1, &(args->verbose), "Verbose connect");
+	optparse_add_string(parser, 'e', "exclude", "NODES", &exclude_str, "Comma separated list of nodes not supporting the Space Inventor parameter system");
+	optparse_add_string(parser, 'H', "hk", "NODES", &hk_str, "Comma separated list of nodes delivering historical telemetry");
 
     int argi = optparse_parse(parser, slash->argc - 1, (const char **)slash->argv + 1);
 
@@ -340,7 +345,12 @@ static int vm_start_cmd(struct slash * slash) {
         args->port = SERVER_PORT;
     }
 
-    param_sniffer_init(logfile);
+    int* exclude_nodes = NULL, *hk_nodes = NULL;
+    int num_exclude_nodes = get_hosts_by_addr_or_name(exclude_str, &exclude_nodes);
+    int num_hk_nodes = get_hosts_by_addr_or_name(hk_str, &hk_nodes);
+
+    param_sniffer_init(logfile, exclude_nodes, num_exclude_nodes);
+    hk_param_sniffer_init(hk_nodes, num_hk_nodes);
     pthread_create(&vm_push_thread, NULL, &vm_push, args);
     vm_running = 1;
     optparse_del(parser);
