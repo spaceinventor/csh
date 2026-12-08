@@ -1069,43 +1069,19 @@ static int cmd_pull(struct slash *slash) {
 	}
 
 	int result = SLASH_SUCCESS;
-	uint8_t num_nodes = 0;
 	int *nodes;
-	if(NULL == nodes_str) {
-		num_nodes++;
+	int num_nodes = get_hosts_by_addr_or_name(nodes_str, &nodes);
+	if (num_nodes <= 0) {
+		num_nodes = 1;
 		nodes = calloc(num_nodes, sizeof(int));
 		if(!nodes) {
 			optparse_del(parser);
 			return SLASH_ENOMEM;
 		}
 		nodes[0] = server;
-	} else {
-		char *cur_node = strdup(nodes_str);
-		char *start = cur_node;
-		char *end = cur_node + strlen(cur_node);
-		uint8_t idx = 0;
-		while(*cur_node) {
-			if(*cur_node == ',') {
-				*cur_node = 0;
-				num_nodes++;
-			}
-			cur_node++;
-		}
-		num_nodes++;
-		nodes = calloc(num_nodes, sizeof(int));
-		int node_id = 0;
-		cur_node = start;
-		while(cur_node < end) {
-			if(0 != get_host_by_addr_or_name(&node_id, cur_node)) {
-				nodes[idx++] = node_id;
-			}
-			while(*(++cur_node) != 0);
-			cur_node++;
-		}
-		free(start);
-		num_nodes = idx;
 	}
-	for (uint8_t i = 0; i < num_nodes; i++) {
+
+	for (int i = 0; i < num_nodes; i++) {
 		if (param_pull_all(prio, 1, nodes[i], include_mask, exclude_mask, timeout, paramver)) {
 			printf("No response from %d\n", nodes[i]);
 			result = SLASH_EIO;

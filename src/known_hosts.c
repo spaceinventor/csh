@@ -228,3 +228,37 @@ int get_host_by_addr_or_name(void *res_ptr, const char *arg) {
 
 	return 0;  /* Failed */
 }
+
+int get_hosts_by_addr_or_name(char *nodes_str, int **nodes) {
+
+	int num_nodes = 0;
+	if(NULL == nodes_str) {
+		return 0;
+	}
+
+	char *cur_node = strdup(nodes_str);
+	char *start = cur_node;
+	char *end = cur_node + strlen(cur_node);
+	uint8_t idx = 0;
+	while(*cur_node) {
+		if(*cur_node == ',') {
+			*cur_node = 0;
+			num_nodes++;
+		}
+		cur_node++;
+	}
+	num_nodes++;
+	*nodes = calloc(num_nodes, sizeof(int));
+	int node_id = 0;
+	cur_node = start;
+	while(cur_node < end) {
+		if(0 != get_host_by_addr_or_name(&node_id, cur_node)) {
+			(*nodes)[idx++] = node_id;
+		}
+		while(*(++cur_node) != 0);
+		cur_node++;
+	}
+	free(start);
+	num_nodes = idx;
+	return num_nodes;
+}
