@@ -1,12 +1,11 @@
-#include "loki.h"
 
 #include <stddef.h>
 #include <unistd.h>
 #include <string.h>
 #include <stdio.h>
+#include <time.h>
 #include <pthread.h>
 #include <stdlib.h>
-#include <string.h>
 #include <curl/curl.h>
 
 #include <slash/slash.h>
@@ -21,6 +20,7 @@
 #include "url_utils.h"
 
 #include "known_hosts.h"
+#include "loki.h"
 
 
 static int loki_running = 0;
@@ -225,38 +225,49 @@ next:
 }
 
 static void *post_thread(void *arg) {
-
+    static time_t backout_time = 0;
     while(loki_running){
         json_str_t json_str;
         int p_res = message_queue_receive(&loki_q, &json_str);
         if(p_res != 0){
             continue;
         }
-        curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, json_str.len);
-        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, json_str.data);
-        curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1);
-        res = curl_easy_perform(curl);
-        if(res != CURLE_OK){
-            curl_err_count++;
-            char res_str[512];
-            long response_code;
-            curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response_code);
-            if (0 != response_code) {
-                // There is an HTTP response code to look at, so do that
-                snprintf(res_str, 512, "\033[1;31mLOKI CURL: http response code was: %ld\033[0m\n", response_code);
+        if(backout_time != 0) {
+            time_t now;
+            time(&now);
+            if (now - backout_time > 10) {
+                printf("\n\033[31mResuming Loki logging\033[0m\n");
+                backout_time = 0;
+            }
+        }
+        if(backout_time == 0) {
+            curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, json_str.len);
+            curl_easy_setopt(curl, CURLOPT_POSTFIELDS, json_str.data);
+            curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1);
+            res = curl_easy_perform(curl);
+            if(res != CURLE_OK){
+                curl_err_count++;
+                char res_str[512];
+                long response_code;
+                curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response_code);
+                if (0 != response_code) {
+                    // There is an HTTP response code to look at, so do that
+                    snprintf(res_str, 512, "\033[1;31mLOKI CURL: http response code was: %ld\033[0m\n", response_code);
+                } else {
+                    // An error occured in such way that there is no HTTP response code at all
+                    snprintf(res_str, 512, "\033[1;31mLOKI CURL: %s\033[0m\n", curl_easy_strerror(res));
+                }
+                ssize_t wres = write(old_stdout, res_str, strlen(res_str));
+                (void)wres;
+                if(curl_err_count > 5){
+                    // loki_running = 0;
+                    curl_err_count = 0;
+                    time(&backout_time);
+                    printf("\n\033[31mLoki logging failed 5 times in a row, pausing for 10 seconds!\033[0m\n");
+                }
             } else {
-                // An error occured in such way that there is no HTTP response code at all
-                snprintf(res_str, 512, "\033[1;31mLOKI CURL: %s\033[0m\n", curl_easy_strerror(res));
-            }
-            ssize_t wres = write(old_stdout, res_str, strlen(res_str));
-            (void)wres;
-            if(curl_err_count > 5){
-                loki_running = 0;
                 curl_err_count = 0;
-                printf("\n\033[31mLOKI LOGGING STOPPED!\033[0m\n");
             }
-        } else {
-            curl_err_count = 0;
         }
         free(json_str.data);
     }
@@ -433,6 +444,7 @@ static int loki_start_cmd(struct slash * slash) {
     } else {
         loki_running = 0;
         printf("curl_easy_init() failed\n");
+        return SLASH_EIO;
     }
 
     // TODO create a test GET on http://localhost:3100/ready to check connection
