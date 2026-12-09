@@ -130,10 +130,10 @@ int slash_prompt(struct slash * slash) {
 		}
 		/* End of breadcrumb */
 		fore = back;
-		if (slash->last_result != SLASH_SUCCESS) {
+		if (slash->show_error) {
 			printf(" \033[0;38;5;%u;48;5;226;22m"
-			       "\033[0;38;5;196;48;5;226;1m ! "
-			       "\033[0;38;5;226m \033[0m", fore);
+					"\033[0;38;5;196;48;5;226;1m ! "
+					"\033[0;38;5;226m \033[0m", fore);
 			len += 7;
 		} else {
 			printf(" \033[0m\033[0;38;5;%um \033[0m", fore);
@@ -197,6 +197,7 @@ static void sigint_handler(int signum) {
 #endif
 	slash_sigint(slash, signum);
 	vmem_client_abort();
+	slash_refresh(slash, 0);
 }
 
 static void sigcont_handler(int signum) {
