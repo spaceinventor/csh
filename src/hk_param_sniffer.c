@@ -23,6 +23,9 @@
 #include "param_sniffer.h"
 #include "hk_param_sniffer.h"
 
+static int *g_hk_nodes = NULL;
+static int g_num_hk_nodes = 0;
+
 static int hk_utcparam(struct slash * slash) {
 
 	optparse_t * parser = optparse_new_ex("hk utcparam", "[node:]param_name", "Reference to parameter containing UNIX time for automatic timesync. Type supported: uint32");
@@ -107,6 +110,17 @@ bool hk_param_sniffer(csp_packet_t * packet) {
 		return false;
 	}
 
+	bool hk_node = false;
+	for (int i = 0; i < g_num_hk_nodes; i++) {
+		if (g_hk_nodes[i] == packet->id.src) {
+			hk_node = true;
+			break;
+		}
+	}
+	if (!hk_node) {
+		return false;
+	}
+
 	/* Protocol has a header size of 5, and RDP adds 5 bytes to the end of the packet if activated */
 	size_t header_size = 5;
 	size_t data_len = packet->length - header_size - ((packet->id.flags & CSP_FRDP) ? 5 : 0);
@@ -154,4 +168,9 @@ bool hk_param_sniffer(csp_packet_t * packet) {
 		}
 	}
 	return true;
+}
+
+void hk_param_sniffer_init(int *hk_nodes, int num_hk_nodes) {
+	g_hk_nodes = hk_nodes;
+	g_num_hk_nodes = num_hk_nodes;
 }

@@ -27,6 +27,8 @@
 extern int prometheus_started;
 extern int vm_running;
 
+static int* g_exclude_nodes = NULL;
+static int g_num_exclude_nodes = 0;
 int sniffer_running = 0;
 pthread_t param_sniffer_thread;
 FILE *logfile;
@@ -164,6 +166,18 @@ static void * param_sniffer(void * arg) {
             continue;
         }
 
+        bool exclude_node = false;
+        for (int i = 0; i < g_num_exclude_nodes; i++) {
+            if (g_exclude_nodes[i] == packet->id.src) {
+                exclude_node = true;
+                break;
+            }
+        }
+        if (exclude_node) {
+            csp_buffer_free(packet);
+            continue;
+        }
+
         if (param_sniffer_crc(packet) < 0) {
             csp_buffer_free(packet);
             continue;
@@ -216,11 +230,14 @@ static void * param_sniffer(void * arg) {
     return NULL;
 }
 
-void param_sniffer_init(int add_logfile) {
-
+void param_sniffer_init(int add_logfile, int *exclude_nodes, int num_exclude_nodes) {
+    
     if(sniffer_running){
         return;
     }
+
+    g_exclude_nodes = exclude_nodes;
+    g_num_exclude_nodes = num_exclude_nodes;
 
     if (add_logfile) {
         logfile = fopen("param_sniffer.log", "a");
