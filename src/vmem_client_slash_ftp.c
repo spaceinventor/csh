@@ -83,11 +83,15 @@ static int vmem_client_slash_download(struct slash *slash)
 	file = slash->argv[argi];
 
 
-	char file_status[128] = {0};
-	strncpy(file_status, file, 128-1);  // -1 to fit NULL byte
+	char *file_status = calloc(1, strlen(file) + sizeof("stat") + 1);
+	if (NULL == file_status) {
+		printf("Out of memor\n");
+        optparse_del(parser);
+		return SLASH_ENOMEM;
+	}
+	strcpy(file_status, file);
 	strcat(file_status, "stat");
 	FILE * fd_status = fopen(file_status, "r");
-
 	/* Open file (truncate or create) or append to existing */
 	FILE * fd = NULL;
 
@@ -101,6 +105,7 @@ static int vmem_client_slash_download(struct slash *slash)
 			fprintf(stderr, "Failed to read offset from status file");
 			optparse_del(parser);
 			fclose(fd_status);
+			free(file_status);
 			return SLASH_EINVAL;
 		}
 		printf("Found status file\n");
@@ -117,13 +122,16 @@ static int vmem_client_slash_download(struct slash *slash)
 	}
 
 	if (fd == NULL) {
+		printf("Could not open destination file!\n");
 		optparse_del(parser);
+		free(file_status);
 		return SLASH_EINVAL;
 	}
 
 	if(offset > length){
 		printf("File status size offset %u is greater than length %u!\n", offset, length);
 		optparse_del(parser);
+		free(file_status);
 		fclose(fd);
 		return SLASH_EINVAL;
 	}
@@ -139,6 +147,7 @@ static int vmem_client_slash_download(struct slash *slash)
 		printf("Connection failed\n");
 		fclose(fd);
 		free(data);
+		free(file_status);
     	optparse_del(parser);
 		return SLASH_EINVAL;
 	}
@@ -183,6 +192,7 @@ static int vmem_client_slash_download(struct slash *slash)
 	}
 
     optparse_del(parser);
+	free(file_status);
 
 	rdp_opt_reset();
 
