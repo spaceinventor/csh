@@ -545,6 +545,7 @@ static int cmd_get(struct slash *slash) {
 		/* Local parameters are printed directly */
 		if ((*param->node == 0) && (server == 0)) {
 			param_print(param, -1, NULL, 0, 0, 0);
+			param_found = true;
 			continue;
 		}
 
